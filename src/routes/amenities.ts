@@ -1,5 +1,12 @@
 import { Router } from "express";
 import { pool } from "../db";
+import {
+  DELETE_AMENITY_SQL,
+  INSERT_AMENITY_SQL,
+  LIST_AMENITIES_BY_CATEGORY_SQL,
+  LIST_AMENITIES_SQL
+} from "../queries/amenities";
+import { parseBoundedInt, toFiniteNumber, toNonEmptyString } from "../utils/validation";
 
 const router = Router();
 
@@ -8,25 +15,21 @@ router.post("/api/amenities", async (req, res, next) => {
   try {
     const { name, category, lat, lng } = req.body ?? {};
 
-    if (typeof name !== "string" || !name.trim()) {
+    const safeName = toNonEmptyString(name);
+    if (!safeName) {
       return res.status(400).json({ error: "name required" });
     }
-    if (typeof category !== "string" || !category.trim()) {
+    const safeCategory = toNonEmptyString(category);
+    if (!safeCategory) {
       return res.status(400).json({ error: "category required" });
     }
-    if (typeof lat !== "number" || typeof lng !== "number") {
+    const safeLat = toFiniteNumber(lat);
+    const safeLng = toFiniteNumber(lng);
+    if (safeLat === null || safeLng === null) {
       return res.status(400).json({ error: "lat/lng required" });
     }
 
-    const q = `
-      INSERT INTO amenities (name, category, location)
-      VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography)
-      RETURNING id, name, category,
-                ST_Y(location::geometry) AS lat,
-                ST_X(location::geometry) AS lng,
-                created_at, updated_at
-    `;
-    const r = await pool.query(q, [name.trim(), category.trim(), lng, lat]);
+    const r = await pool.query(INSERT_AMENITY_SQL, [safeName, safeCategory, safeLng, safeLat]);
     return res.status(201).json(r.rows[0]);
   } catch (err) {
     return next(err);
@@ -37,37 +40,18 @@ router.post("/api/amenities", async (req, res, next) => {
 router.get("/api/amenities", async (req, res, next) => {
   try {
     const { category, limit = "50" } = req.query as Record<string, string>;
-    const lim = Math.min(parseInt(limit, 10) || 50, 200);
+    const lim = parseBoundedInt(limit, 50, 1, 200);
+    const safeCategory = toNonEmptyString(category);
 
-    if (category) {
+    if (safeCategory) {
       const r = await pool.query(
-        `
-        SELECT id, name, category,
-               ST_Y(location::geometry) AS lat,
-               ST_X(location::geometry) AS lng,
-               created_at, updated_at
-        FROM amenities
-        WHERE category = $1
-        ORDER BY id DESC
-        LIMIT $2
-        `,
-        [category, lim]
+        LIST_AMENITIES_BY_CATEGORY_SQL,
+        [safeCategory, lim]
       );
       return res.json(r.rows);
     }
 
-    const r = await pool.query(
-      `
-      SELECT id, name, category,
-             ST_Y(location::geometry) AS lat,
-             ST_X(location::geometry) AS lng,
-             created_at, updated_at
-      FROM amenities
-      ORDER BY id DESC
-      LIMIT $1
-      `,
-      [lim]
-    );
+    const r = await pool.query(LIST_AMENITIES_SQL, [lim]);
     return res.json(r.rows);
   } catch (err) {
     return next(err);
@@ -77,12 +61,12 @@ router.get("/api/amenities", async (req, res, next) => {
 // Delete amenity
 router.delete("/api/amenities/:id", async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
-    if (!Number.isFinite(id)) {
+    const id = toFiniteNumber(req.params.id);
+    if (id === null) {
       return res.status(400).json({ error: "invalid id" });
     }
 
-    const r = await pool.query("DELETE FROM amenities WHERE id = $1 RETURNING id", [id]);
+    const r = await pool.query(DELETE_AMENITY_SQL, [id]);
     if (r.rowCount === 0) {
       return res.status(404).json({ error: "Not found" });
     }
