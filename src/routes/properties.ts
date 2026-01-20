@@ -17,8 +17,52 @@ import {
   toFiniteNumber,
   toNonEmptyString
 } from "../utils/validation";
+import {
+  buildPropertyImageKey,
+  createPresignedUploadUrl,
+  getS3Config
+} from "../utils/s3";
 
 const router = Router();
+
+// Create a presigned URL for property image uploads
+router.post("/api/properties/presigned-url", async (req, res, next) => {
+  try {
+    const { ownerId, fileName, contentType, expiresIn } = req.body ?? {};
+
+    const safeFileName = toNonEmptyString(fileName);
+    if (!safeFileName) {
+      return res.status(400).json({ error: "fileName required" });
+    }
+
+    const safeContentType = toNonEmptyString(contentType);
+    if (!safeContentType) {
+      return res.status(400).json({ error: "contentType required" });
+    }
+    if (!safeContentType.startsWith("image/")) {
+      return res.status(400).json({ error: "contentType must be an image/* type" });
+    }
+
+    const { error } = getS3Config();
+    if (error) {
+      return res.status(500).json({ error });
+    }
+
+    const safeOwnerId = toNonEmptyString(ownerId);
+    const safeExpiresIn = parseBoundedInt(expiresIn ?? 900, 900, 60, 3600);
+
+    const key = buildPropertyImageKey(safeOwnerId, safeFileName);
+    const payload = createPresignedUploadUrl({
+      key,
+      contentType: safeContentType,
+      expiresIn: safeExpiresIn
+    });
+
+    return res.json(payload);
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // Create property
 // NOTE: owner_id is passed in body for now. Once you add auth, derive owner_id from JWT/session.
