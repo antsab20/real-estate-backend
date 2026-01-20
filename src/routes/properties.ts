@@ -101,7 +101,7 @@ router.post("/api/properties", async (req, res, next) => {
       postalCode,
       highlights,
       description,
-      mediaFiles,
+      mediaKeys,
       images,
       contactName,
       contactEmail,
@@ -112,10 +112,7 @@ router.post("/api/properties", async (req, res, next) => {
       price
     } = req.body ?? {};
 
-    const safeOwnerId = toNonEmptyString(ownerId);
-    if (!safeOwnerId) {
-      return res.status(400).json({ error: "ownerId required" });
-    }
+    const safeOwnerId = '1';
     const safeListingIntent = toNonEmptyString(listingIntent);
     if (!safeListingIntent) {
       return res.status(400).json({ error: "listingIntent required" });
@@ -162,7 +159,7 @@ router.post("/api/properties", async (req, res, next) => {
     const safePostalCode = toNonEmptyString(postalCode);
     const safeHighlights = sanitizeStringArray(highlights);
     const safeDescription = toNonEmptyString(description);
-    const safeMediaFiles = sanitizeStringArray(mediaFiles ?? images);
+    const safeMediaKeys = toNonEmptyString(mediaKeys);
     const safeContactName = toNonEmptyString(contactName);
     const safeContactEmail = toNonEmptyString(contactEmail);
     const safeContactPhone = toNonEmptyString(contactPhone);
@@ -201,7 +198,7 @@ router.post("/api/properties", async (req, res, next) => {
       safePostalCode,
       safeHighlights,
       safeDescription,
-      safeMediaFiles,
+      safeMediaKeys,
       safeContactName,
       safeContactEmail,
       safeContactPhone,
