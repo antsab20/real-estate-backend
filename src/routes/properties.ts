@@ -24,38 +24,144 @@ const router = Router();
 // NOTE: owner_id is passed in body for now. Once you add auth, derive owner_id from JWT/session.
 router.post("/api/properties", async (req, res, next) => {
   try {
-    const { ownerId, price, sqm, rooms, level, lat, lng, images } = req.body ?? {};
+    const {
+      ownerId,
+      listingIntent,
+      listingTitle,
+      desiredPrice,
+      propertyType,
+      useMapLocation,
+      latitude,
+      longitude,
+      rooms,
+      bedrooms,
+      bathrooms,
+      squareFeet,
+      houseSquareMeters,
+      landSquareMeters,
+      landType,
+      landClassification,
+      landFrontage,
+      houseType,
+      levelsAboveParter,
+      houseLevels,
+      commercialCategory,
+      compartmentalization,
+      confort,
+      level,
+      constructionYear,
+      propertyCondition,
+      address,
+      city,
+      neighborhood,
+      postalCode,
+      highlights,
+      description,
+      mediaFiles,
+      images,
+      contactName,
+      contactEmail,
+      contactPhone,
+      contactAgency,
+      lat,
+      lng,
+      price
+    } = req.body ?? {};
 
     const safeOwnerId = toNonEmptyString(ownerId);
     if (!safeOwnerId) {
       return res.status(400).json({ error: "ownerId required" });
     }
-    const safePrice = toFiniteNumber(price);
-    if (safePrice === null) {
-      return res.status(400).json({ error: "price required" });
+    const safeListingIntent = toNonEmptyString(listingIntent);
+    if (!safeListingIntent) {
+      return res.status(400).json({ error: "listingIntent required" });
     }
-    const safeSqm = toFiniteNumber(sqm);
-    if (safeSqm === null) {
-      return res.status(400).json({ error: "sqm required" });
+    const safeListingTitle = toNonEmptyString(listingTitle);
+    if (!safeListingTitle) {
+      return res.status(400).json({ error: "listingTitle required" });
     }
-    const safeLat = toFiniteNumber(lat);
-    const safeLng = toFiniteNumber(lng);
+    const safeDesiredPrice = toFiniteNumber(desiredPrice ?? price);
+    if (safeDesiredPrice === null) {
+      return res.status(400).json({ error: "desiredPrice required" });
+    }
+    const safePropertyType = toNonEmptyString(propertyType);
+    if (!safePropertyType) {
+      return res.status(400).json({ error: "propertyType required" });
+    }
+    const safeLat = toFiniteNumber(latitude ?? lat);
+    const safeLng = toFiniteNumber(longitude ?? lng);
     if (safeLat === null || safeLng === null) {
       return res.status(400).json({ error: "lat/lng required" });
     }
 
-    const imgArr = sanitizeStringArray(images);
-
     const safeRooms = toFiniteNumber(rooms);
-    const safeLevel = toFiniteNumber(level);
+    const safeBedrooms = toFiniteNumber(bedrooms);
+    const safeBathrooms = toFiniteNumber(bathrooms);
+    const safeSquareFeet = toFiniteNumber(squareFeet);
+    const safeHouseSquareMeters = toFiniteNumber(houseSquareMeters);
+    const safeLandSquareMeters = toFiniteNumber(landSquareMeters);
+    const safeLandType = toNonEmptyString(landType);
+    const safeLandClassification = toNonEmptyString(landClassification);
+    const safeLandFrontage = toFiniteNumber(landFrontage);
+    const safeHouseType = toNonEmptyString(houseType);
+    const safeLevelsAboveParter = toFiniteNumber(levelsAboveParter);
+    const safeHouseLevels = sanitizeStringArray(houseLevels);
+    const safeCommercialCategory = toNonEmptyString(commercialCategory);
+    const safeCompartmentalization = toNonEmptyString(compartmentalization);
+    const safeConfort = toNonEmptyString(confort);
+    const safeLevel = toNonEmptyString(level);
+    const safeConstructionYear = toNonEmptyString(constructionYear);
+    const safePropertyCondition = toNonEmptyString(propertyCondition);
+    const safeAddress = toNonEmptyString(address);
+    const safeCity = toNonEmptyString(city);
+    const safeNeighborhood = toNonEmptyString(neighborhood);
+    const safePostalCode = toNonEmptyString(postalCode);
+    const safeHighlights = sanitizeStringArray(highlights);
+    const safeDescription = toNonEmptyString(description);
+    const safeMediaFiles = sanitizeStringArray(mediaFiles ?? images);
+    const safeContactName = toNonEmptyString(contactName);
+    const safeContactEmail = toNonEmptyString(contactEmail);
+    const safeContactPhone = toNonEmptyString(contactPhone);
+    const safeContactAgency = toNonEmptyString(contactAgency);
+    const safeUseMapLocation =
+      typeof useMapLocation === "boolean" ? useMapLocation : null;
 
     const r = await pool.query(INSERT_PROPERTY_SQL, [
       safeOwnerId,
-      safePrice,
-      safeSqm,
+      safeListingIntent,
+      safeListingTitle,
+      safeDesiredPrice,
+      safePropertyType,
+      safeUseMapLocation,
       safeRooms ?? null,
-      safeLevel ?? null,
-      imgArr,
+      safeBedrooms ?? null,
+      safeBathrooms ?? null,
+      safeSquareFeet ?? null,
+      safeHouseSquareMeters ?? null,
+      safeLandSquareMeters ?? null,
+      safeLandType,
+      safeLandClassification,
+      safeLandFrontage ?? null,
+      safeHouseType,
+      safeLevelsAboveParter ?? null,
+      safeHouseLevels,
+      safeCommercialCategory,
+      safeCompartmentalization,
+      safeConfort,
+      safeLevel,
+      safeConstructionYear,
+      safePropertyCondition,
+      safeAddress,
+      safeCity,
+      safeNeighborhood,
+      safePostalCode,
+      safeHighlights,
+      safeDescription,
+      safeMediaFiles,
+      safeContactName,
+      safeContactEmail,
+      safeContactPhone,
+      safeContactAgency,
       safeLng,
       safeLat
     ]);
@@ -90,12 +196,30 @@ router.get("/api/properties/search", async (req, res, next) => {
   try {
     const q = req.query as Record<string, string>;
 
-    const minPrice = toFiniteNumber(q.minPrice);
-    const maxPrice = toFiniteNumber(q.maxPrice);
+    const minDesiredPrice = toFiniteNumber(q.minDesiredPrice ?? q.minPrice);
+    const maxDesiredPrice = toFiniteNumber(q.maxDesiredPrice ?? q.maxPrice);
     const rooms = toFiniteNumber(q.rooms);
-    const minSqm = toFiniteNumber(q.minSqm);
-    const maxSqm = toFiniteNumber(q.maxSqm);
-    const level = toFiniteNumber(q.level);
+    const bedrooms = toFiniteNumber(q.bedrooms);
+    const bathrooms = toFiniteNumber(q.bathrooms);
+    const minSquareFeet = toFiniteNumber(q.minSquareFeet);
+    const maxSquareFeet = toFiniteNumber(q.maxSquareFeet);
+    const minHouseSquareMeters = toFiniteNumber(q.minHouseSquareMeters);
+    const maxHouseSquareMeters = toFiniteNumber(q.maxHouseSquareMeters);
+    const minLandSquareMeters = toFiniteNumber(q.minLandSquareMeters);
+    const maxLandSquareMeters = toFiniteNumber(q.maxLandSquareMeters);
+    const minLandFrontage = toFiniteNumber(q.minLandFrontage);
+    const maxLandFrontage = toFiniteNumber(q.maxLandFrontage);
+    const minLevelsAboveParter = toFiniteNumber(q.minLevelsAboveParter);
+    const maxLevelsAboveParter = toFiniteNumber(q.maxLevelsAboveParter);
+    const level = toNonEmptyString(q.level);
+    const listingIntent = toNonEmptyString(q.listingIntent);
+    const propertyType = toNonEmptyString(q.propertyType);
+    const city = toNonEmptyString(q.city);
+    const neighborhood = toNonEmptyString(q.neighborhood);
+    const landType = toNonEmptyString(q.landType);
+    const landClassification = toNonEmptyString(q.landClassification);
+    const houseType = toNonEmptyString(q.houseType);
+    const commercialCategory = toNonEmptyString(q.commercialCategory);
 
     // bbox: west,south,east,north (lng/lat)
     const bbox = parseBbox(q.bbox);
@@ -108,12 +232,30 @@ router.get("/api/properties/search", async (req, res, next) => {
     const offset = parseBoundedInt(q.offset ?? 0, 0, 0, Number.MAX_SAFE_INTEGER);
 
     const searchQuery = buildSearchPropertiesQuery({
-      minPrice,
-      maxPrice,
+      minDesiredPrice,
+      maxDesiredPrice,
       rooms,
-      minSqm,
-      maxSqm,
+      bedrooms,
+      bathrooms,
+      minSquareFeet,
+      maxSquareFeet,
+      minHouseSquareMeters,
+      maxHouseSquareMeters,
+      minLandSquareMeters,
+      maxLandSquareMeters,
+      minLandFrontage,
+      maxLandFrontage,
+      minLevelsAboveParter,
+      maxLevelsAboveParter,
       level,
+      listingIntent,
+      propertyType,
+      city,
+      neighborhood,
+      landType,
+      landClassification,
+      houseType,
+      commercialCategory,
       bbox,
       nearCategory,
       nearDistanceM,
@@ -136,14 +278,98 @@ router.patch("/api/properties/:id", async (req, res, next) => {
       return res.status(400).json({ error: "invalid id" });
     }
 
-    const { price, sqm, rooms, level, images } = req.body ?? {};
+    const {
+      listingIntent,
+      listingTitle,
+      desiredPrice,
+      propertyType,
+      useMapLocation,
+      rooms,
+      bedrooms,
+      bathrooms,
+      squareFeet,
+      houseSquareMeters,
+      landSquareMeters,
+      landType,
+      landClassification,
+      landFrontage,
+      houseType,
+      levelsAboveParter,
+      houseLevels,
+      commercialCategory,
+      compartmentalization,
+      confort,
+      level,
+      constructionYear,
+      propertyCondition,
+      address,
+      city,
+      neighborhood,
+      postalCode,
+      highlights,
+      description,
+      mediaFiles,
+      images,
+      contactName,
+      contactEmail,
+      contactPhone,
+      contactAgency,
+      latitude,
+      longitude,
+      lat,
+      lng
+    } = req.body ?? {};
+
+    const safeLatitude = toFiniteNumber(latitude ?? lat);
+    const safeLongitude = toFiniteNumber(longitude ?? lng);
+    if ((safeLatitude === null) !== (safeLongitude === null)) {
+      return res.status(400).json({ error: "lat/lng must be provided together" });
+    }
 
     const updateQuery = buildUpdatePropertyQuery(id, {
-      price: typeof price === "number" ? price : undefined,
-      sqm: typeof sqm === "number" ? sqm : undefined,
+      listingIntent: toNonEmptyString(listingIntent) ?? undefined,
+      listingTitle: toNonEmptyString(listingTitle) ?? undefined,
+      desiredPrice: toFiniteNumber(desiredPrice) ?? undefined,
+      propertyType: toNonEmptyString(propertyType) ?? undefined,
+      useMapLocation:
+        typeof useMapLocation === "boolean" ? useMapLocation : undefined,
       rooms: toFiniteNumber(rooms) ?? undefined,
-      level: toFiniteNumber(level) ?? undefined,
-      images: Array.isArray(images) ? sanitizeStringArray(images) : undefined
+      bedrooms: toFiniteNumber(bedrooms) ?? undefined,
+      bathrooms: toFiniteNumber(bathrooms) ?? undefined,
+      squareFeet: toFiniteNumber(squareFeet) ?? undefined,
+      houseSquareMeters: toFiniteNumber(houseSquareMeters) ?? undefined,
+      landSquareMeters: toFiniteNumber(landSquareMeters) ?? undefined,
+      landType: toNonEmptyString(landType) ?? undefined,
+      landClassification: toNonEmptyString(landClassification) ?? undefined,
+      landFrontage: toFiniteNumber(landFrontage) ?? undefined,
+      houseType: toNonEmptyString(houseType) ?? undefined,
+      levelsAboveParter: toFiniteNumber(levelsAboveParter) ?? undefined,
+      houseLevels: Array.isArray(houseLevels)
+        ? sanitizeStringArray(houseLevels)
+        : undefined,
+      commercialCategory: toNonEmptyString(commercialCategory) ?? undefined,
+      compartmentalization: toNonEmptyString(compartmentalization) ?? undefined,
+      confort: toNonEmptyString(confort) ?? undefined,
+      level: toNonEmptyString(level) ?? undefined,
+      constructionYear: toNonEmptyString(constructionYear) ?? undefined,
+      propertyCondition: toNonEmptyString(propertyCondition) ?? undefined,
+      address: toNonEmptyString(address) ?? undefined,
+      city: toNonEmptyString(city) ?? undefined,
+      neighborhood: toNonEmptyString(neighborhood) ?? undefined,
+      postalCode: toNonEmptyString(postalCode) ?? undefined,
+      highlights: Array.isArray(highlights)
+        ? sanitizeStringArray(highlights)
+        : undefined,
+      description: toNonEmptyString(description) ?? undefined,
+      mediaFiles: Array.isArray(mediaFiles ?? images)
+        ? sanitizeStringArray(mediaFiles ?? images)
+        : undefined,
+      contactName: toNonEmptyString(contactName) ?? undefined,
+      contactEmail: toNonEmptyString(contactEmail) ?? undefined,
+      contactPhone: toNonEmptyString(contactPhone) ?? undefined,
+      contactAgency: toNonEmptyString(contactAgency) ?? undefined,
+      latitude: safeLatitude ?? undefined,
+      longitude: safeLongitude ?? undefined
     });
 
     if (!updateQuery) {
