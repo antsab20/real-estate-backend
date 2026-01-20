@@ -7,6 +7,7 @@ import {
   DELETE_PROPERTY_SQL,
   INSERT_PROPERTY_SQL,
   LIST_PROPERTIES_BY_OWNER_SQL,
+  LIST_RECENT_PROPERTIES_SQL,
   SELECT_PROPERTY_LOCATION_SQL,
   UPDATE_PROPERTY_NEARBY_SQL
 } from "../queries/properties";
@@ -226,6 +227,20 @@ router.get("/api/properties/mine/:ownerId", async (req, res, next) => {
 
     const r = await pool.query(LIST_PROPERTIES_BY_OWNER_SQL, [ownerId, lim, off]);
 
+    return res.json(r.rows);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// List newest properties for carousel/pagination
+router.get("/api/properties/new", async (req, res, next) => {
+  try {
+    const { limit = "8", offset = "0" } = req.query as Record<string, string>;
+    const lim = parseBoundedInt(limit, 8, 1, 50);
+    const off = parseBoundedInt(offset, 0, 0, Number.MAX_SAFE_INTEGER);
+
+    const r = await pool.query(LIST_RECENT_PROPERTIES_SQL, [lim, off]);
     return res.json(r.rows);
   } catch (err) {
     return next(err);

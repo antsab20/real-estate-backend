@@ -75,6 +75,19 @@ export const LIST_PROPERTIES_BY_OWNER_SQL = `
   LIMIT $2 OFFSET $3
 `;
 
+export const LIST_RECENT_PROPERTIES_SQL = `
+  SELECT id,
+         listing_intent,
+         desired_price,
+         property_type,
+         rooms,
+         square_feet,
+         media_files
+  FROM properties
+  ORDER BY created_at DESC
+  LIMIT $1 OFFSET $2
+`;
+
 export const DELETE_PROPERTY_SQL =
   "DELETE FROM properties WHERE id = $1 RETURNING id";
 
