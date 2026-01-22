@@ -154,6 +154,82 @@ export function buildPublicObjectUrl(key: string): string {
   return `${baseUrl}${encodeCanonicalUri(canonicalUri)}`;
 }
 
+export function createPresignedReadUrl(options: {
+  key: string;
+  expiresIn: number;
+  responseContentDisposition?: string;
+}): { url: string; bucket: string; key: string; expiresIn: number } {
+  const { config, error } = getS3Config();
+  if (!config) {
+    throw new Error(error ?? "S3 configuration missing");
+  }
+
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+
+  const { host, canonicalUri, baseUrl } = buildRequestTarget({
+    bucket: config.bucket,
+    key: options.key,
+    endpoint: config.endpoint,
+    forcePathStyle: config.forcePathStyle
+  });
+
+  const signedHeaders = "host";
+  const queryParams: Record<string, string> = {
+    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+    "X-Amz-Credential": `${config.accessKeyId}/${buildCredentialScope(
+      dateStamp,
+      config.region
+    )}`,
+    "X-Amz-Date": amzDate,
+    "X-Amz-Expires": String(options.expiresIn),
+    "X-Amz-SignedHeaders": signedHeaders
+  };
+
+  if (config.sessionToken) {
+    queryParams["X-Amz-Security-Token"] = config.sessionToken;
+  }
+
+  const responseContentDisposition = options.responseContentDisposition ?? "inline";
+  if (responseContentDisposition) {
+    queryParams["response-content-disposition"] = responseContentDisposition;
+  }
+
+  const canonicalHeaders = `host:${host}\n`;
+  const canonicalRequest = [
+    "GET",
+    canonicalUri,
+    buildCanonicalQuery(queryParams),
+    canonicalHeaders,
+    signedHeaders,
+    "UNSIGNED-PAYLOAD"
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    buildCredentialScope(dateStamp, config.region),
+    sha256(canonicalRequest)
+  ].join("\n");
+
+  const signingKey = deriveSigningKey(config.secretAccessKey, dateStamp, config.region);
+  const signature = crypto
+    .createHmac("sha256", signingKey)
+    .update(stringToSign, "utf8")
+    .digest("hex");
+
+  const finalQuery = `${buildCanonicalQuery(queryParams)}&X-Amz-Signature=${signature}`;
+  const url = `${baseUrl}${canonicalUri}?${finalQuery}`;
+
+  return {
+    url,
+    bucket: config.bucket,
+    key: options.key,
+    expiresIn: options.expiresIn
+  };
+}
+
 export function createPresignedUploadUrl(options: {
   key: string;
   contentType: string;

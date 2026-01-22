@@ -20,12 +20,31 @@ import {
 } from "../utils/validation";
 import {
   buildPropertyImageKey,
-  buildPublicObjectUrl,
   createPresignedUploadUrl,
+  createPresignedReadUrl,
   getS3Config
 } from "../utils/s3";
 
 const router = Router();
+const MEDIA_URL_EXPIRES_IN = 300;
+
+function attachMediaUrls<T extends { media_files?: unknown }>(rows: T[]): T[] {
+  return rows.map((row) => {
+    if (!Array.isArray(row.media_files)) {
+      return row;
+    }
+
+    return {
+      ...row,
+      media_files: row.media_files.map((key: string) =>
+        createPresignedReadUrl({
+          key,
+          expiresIn: MEDIA_URL_EXPIRES_IN
+        }).url
+      )
+    };
+  });
+}
 
 // Create a presigned URL for property image uploads
 router.post("/api/properties/presigned-url", async (req, res, next) => {
@@ -228,7 +247,7 @@ router.get("/api/properties/mine/:ownerId", async (req, res, next) => {
 
     const r = await pool.query(LIST_PROPERTIES_BY_OWNER_SQL, [ownerId, lim, off]);
 
-    return res.json(r.rows);
+    return res.json(attachMediaUrls(r.rows));
   } catch (err) {
     return next(err);
   }
@@ -242,18 +261,7 @@ router.get("/api/properties/new", async (req, res, next) => {
     const off = parseBoundedInt(offset, 0, 0, Number.MAX_SAFE_INTEGER);
 
     const r = await pool.query(LIST_RECENT_PROPERTIES_SQL, [lim, off]);
-    const rows = r.rows.map((row) => {
-      if (!Array.isArray(row.media_files)) {
-        return row;
-      }
-
-      return {
-        ...row,
-        media_files: row.media_files.map((key: string) => buildPublicObjectUrl(key))
-      };
-    });
-
-    return res.json(rows);
+    return res.json(attachMediaUrls(r.rows));
   } catch (err) {
     return next(err);
   }
@@ -332,7 +340,7 @@ router.get("/api/properties/search", async (req, res, next) => {
     });
 
     const r = await pool.query(searchQuery.text, searchQuery.values);
-    return res.json(r.rows);
+    return res.json(attachMediaUrls(r.rows));
   } catch (err) {
     return next(err);
   }
