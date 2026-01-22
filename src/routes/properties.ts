@@ -199,7 +199,7 @@ router.post("/api/properties", async (req, res, next) => {
       safePostalCode,
       safeHighlights,
       safeDescription,
-      safeMediaKeys,
+      mediaKeys,
       safeContactName,
       safeContactEmail,
       safeContactPhone,
