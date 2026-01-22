@@ -131,6 +131,29 @@ function buildRequestTarget(options: {
   };
 }
 
+function encodeCanonicalUri(canonicalUri: string): string {
+  return canonicalUri
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
+export function buildPublicObjectUrl(key: string): string {
+  const { config, error } = getS3Config();
+  if (!config) {
+    throw new Error(error ?? "S3 configuration missing");
+  }
+
+  const { baseUrl, canonicalUri } = buildRequestTarget({
+    bucket: config.bucket,
+    key,
+    endpoint: config.endpoint,
+    forcePathStyle: config.forcePathStyle
+  });
+
+  return `${baseUrl}${encodeCanonicalUri(canonicalUri)}`;
+}
+
 export function createPresignedUploadUrl(options: {
   key: string;
   contentType: string;

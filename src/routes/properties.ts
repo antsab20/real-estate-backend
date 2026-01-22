@@ -20,6 +20,7 @@ import {
 } from "../utils/validation";
 import {
   buildPropertyImageKey,
+  buildPublicObjectUrl,
   createPresignedUploadUrl,
   getS3Config
 } from "../utils/s3";
@@ -241,7 +242,18 @@ router.get("/api/properties/new", async (req, res, next) => {
     const off = parseBoundedInt(offset, 0, 0, Number.MAX_SAFE_INTEGER);
 
     const r = await pool.query(LIST_RECENT_PROPERTIES_SQL, [lim, off]);
-    return res.json(r.rows);
+    const rows = r.rows.map((row) => {
+      if (!Array.isArray(row.media_files)) {
+        return row;
+      }
+
+      return {
+        ...row,
+        media_files: row.media_files.map((key: string) => buildPublicObjectUrl(key))
+      };
+    });
+
+    return res.json(rows);
   } catch (err) {
     return next(err);
   }
