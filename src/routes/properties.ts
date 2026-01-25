@@ -8,10 +8,10 @@ import {
   INSERT_PROPERTY_SQL,
   LIST_PROPERTIES_BY_OWNER_SQL,
   LIST_RECENT_PROPERTIES_SQL,
-  SELECT_PROPERTY_BY_ID_SQL,
   SELECT_PROPERTY_LOCATION_SQL,
   UPDATE_PROPERTY_NEARBY_SQL
 } from "../queries/properties";
+import { SELECT_PROPERTY_BY_ID_SQL } from "../queries/properties/sql";
 import {
   parseBbox,
   parseBoundedInt,
