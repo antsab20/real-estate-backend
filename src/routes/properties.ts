@@ -8,6 +8,7 @@ import {
   INSERT_PROPERTY_SQL,
   LIST_PROPERTIES_BY_OWNER_SQL,
   LIST_RECENT_PROPERTIES_SQL,
+  SELECT_PROPERTY_BY_ID_SQL,
   SELECT_PROPERTY_LOCATION_SQL,
   UPDATE_PROPERTY_NEARBY_SQL
 } from "../queries/properties";
@@ -28,13 +29,45 @@ import {
 const router = Router();
 const MEDIA_URL_EXPIRES_IN = 300;
 
+type PropertyRow = {
+  lat?: unknown;
+  lng?: unknown;
+  media_files?: unknown;
+};
+
+function addPropertyAliases<T extends PropertyRow>(row: T): T & {
+  latitude?: unknown;
+  longitude?: unknown;
+  mediaFiles?: unknown;
+} {
+  const withAliases: T & {
+    latitude?: unknown;
+    longitude?: unknown;
+    mediaFiles?: unknown;
+  } = { ...row };
+
+  if (row.lat !== undefined) {
+    withAliases.latitude = row.lat;
+  }
+
+  if (row.lng !== undefined) {
+    withAliases.longitude = row.lng;
+  }
+
+  if (Array.isArray(row.media_files)) {
+    withAliases.mediaFiles = row.media_files;
+  }
+
+  return withAliases;
+}
+
 function attachMediaUrls<T extends { media_files?: unknown }>(rows: T[]): T[] {
   return rows.map((row) => {
     if (!Array.isArray(row.media_files)) {
-      return row;
+      return addPropertyAliases(row as T & PropertyRow) as T;
     }
 
-    return {
+    const updatedRow = {
       ...row,
       media_files: row.media_files.map((key: string) =>
         createPresignedReadUrl({
@@ -42,9 +75,35 @@ function attachMediaUrls<T extends { media_files?: unknown }>(rows: T[]): T[] {
           expiresIn: MEDIA_URL_EXPIRES_IN
         }).url
       )
-    };
+    } as T & PropertyRow;
+
+    return addPropertyAliases(updatedRow) as T;
   });
 }
+
+// Create a presigned URL for property image reads
+router.get("/api/properties/presigned-url", async (req, res, next) => {
+  try {
+    const key = toNonEmptyString(req.query.key);
+    if (!key) {
+      return res.status(400).json({ error: "key required" });
+    }
+
+    const { error } = getS3Config();
+    if (error) {
+      return res.status(500).json({ error });
+    }
+
+    const payload = createPresignedReadUrl({
+      key,
+      expiresIn: MEDIA_URL_EXPIRES_IN
+    });
+
+    return res.json(payload);
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // Create a presigned URL for property image uploads
 router.post("/api/properties/presigned-url", async (req, res, next) => {
@@ -227,7 +286,7 @@ router.post("/api/properties", async (req, res, next) => {
       safeLng,
       safeLat
     ]);
-    return res.status(201).json(r.rows[0]);
+    return res.status(201).json(addPropertyAliases(r.rows[0] as PropertyRow));
   } catch (err) {
     return next(err);
   }
@@ -266,7 +325,6 @@ router.get("/api/properties/new", async (req, res, next) => {
     return next(err);
   }
 });
-
 
 // Public search with filters (price/rooms/sqm/level + optional bbox + optional "near amenity category within X meters")
 router.get("/api/properties/search", async (req, res, next) => {
@@ -344,6 +402,26 @@ router.get("/api/properties/search", async (req, res, next) => {
 
     const r = await pool.query(searchQuery.text, searchQuery.values);
     return res.json(attachMediaUrls(r.rows));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Get property details
+router.get("/api/properties/:id", async (req, res, next) => {
+  try {
+    const id = toFiniteNumber(req.params.id);
+    if (id === null) {
+      return res.status(400).json({ error: "invalid id" });
+    }
+
+    const r = await pool.query(SELECT_PROPERTY_BY_ID_SQL, [id]);
+    if (r.rowCount === 0) {
+      return res.status(404).json({ error: "Not found" });
+    }
+
+    const [row] = attachMediaUrls(r.rows);
+    return res.json(row);
   } catch (err) {
     return next(err);
   }
@@ -460,7 +538,7 @@ router.patch("/api/properties/:id", async (req, res, next) => {
     if (r.rowCount === 0) {
       return res.status(404).json({ error: "Not found" });
     }
-    return res.json(r.rows[0]);
+    return res.json(addPropertyAliases(r.rows[0] as PropertyRow));
   } catch (err) {
     return next(err);
   }

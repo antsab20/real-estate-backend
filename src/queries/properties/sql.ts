@@ -82,6 +82,12 @@ export const LIST_RECENT_PROPERTIES_SQL = `
   LIMIT $1 OFFSET $2
 `;
 
+export const SELECT_PROPERTY_BY_ID_SQL = `
+  SELECT ${PROPERTY_RETURNING_COLUMNS}
+  FROM properties
+  WHERE id = $1
+`;
+
 export const DELETE_PROPERTY_SQL =
   "DELETE FROM properties WHERE id = $1 RETURNING id";
 
