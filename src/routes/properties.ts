@@ -267,58 +267,6 @@ router.get("/api/properties/new", async (req, res, next) => {
   }
 });
 
-// List properties with search-body filters
-router.get("/api/properties", async (req, res, next) => {
-  try {
-    const q = req.query as Record<string, string>;
-    const actionType = toNonEmptyString(q.actionType)?.toUpperCase() ?? null;
-    const propertyType = toNonEmptyString(q.propertyType);
-    const location = toNonEmptyString(q.location);
-    const minDesiredPrice = toFiniteNumber(q.minPrice);
-    const maxDesiredPrice = toFiniteNumber(q.maxPrice);
-    const bedrooms = toFiniteNumber(q.bedrooms);
-    const limit = parseBoundedInt(q.limit ?? 50, 50, 1, 200);
-    const offset = parseBoundedInt(q.offset ?? 0, 0, 0, Number.MAX_SAFE_INTEGER);
-
-    const searchQuery = buildSearchPropertiesQuery({
-      minDesiredPrice,
-      maxDesiredPrice,
-      rooms: null,
-      bedrooms,
-      bathrooms: null,
-      minSquareFeet: null,
-      maxSquareFeet: null,
-      minHouseSquareMeters: null,
-      maxHouseSquareMeters: null,
-      minLandSquareMeters: null,
-      maxLandSquareMeters: null,
-      minLandFrontage: null,
-      maxLandFrontage: null,
-      minLevelsAboveParter: null,
-      maxLevelsAboveParter: null,
-      level: null,
-      listingIntent: actionType,
-      propertyType,
-      location,
-      city: null,
-      neighborhood: null,
-      landType: null,
-      landClassification: null,
-      houseType: null,
-      commercialCategory: null,
-      bbox: null,
-      nearCategory: null,
-      nearDistanceM: null,
-      limit,
-      offset
-    });
-
-    const r = await pool.query(searchQuery.text, searchQuery.values);
-    return res.json(attachMediaUrls(r.rows));
-  } catch (err) {
-    return next(err);
-  }
-});
 
 // Public search with filters (price/rooms/sqm/level + optional bbox + optional "near amenity category within X meters")
 router.get("/api/properties/search", async (req, res, next) => {
