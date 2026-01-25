@@ -66,6 +66,18 @@ export function buildSearchPropertiesQuery(filters: SearchFilters): {
   addStringFilter(builder, "p.house_type", filters.houseType);
   addStringFilter(builder, "p.commercial_category", filters.commercialCategory);
 
+  if (filters.location && filters.location.trim()) {
+    const locationIndex = builder.nextIndex++;
+    builder.where.push(`
+      (
+        p.address ILIKE $${locationIndex}
+        OR p.city ILIKE $${locationIndex}
+        OR p.neighborhood ILIKE $${locationIndex}
+      )
+    `);
+    builder.values.push(`%${filters.location.trim()}%`);
+  }
+
   // Spatial bounding-box filter keeps the placeholder ordering predictable.
   if (filters.bbox) {
     builder.where.push(`
