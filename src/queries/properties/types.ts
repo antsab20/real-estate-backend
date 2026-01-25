@@ -19,6 +19,7 @@ export type SearchFilters = {
   level: string | null;
   listingIntent: string | null;
   propertyType: string | null;
+  location: string | null;
   city: string | null;
   neighborhood: string | null;
   landType: string | null;
